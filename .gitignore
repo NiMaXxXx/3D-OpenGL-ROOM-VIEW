@@ -1,0 +1,33 @@
+# Сборка (промежуточные файлы лежат в x64/ и Debug/ — их и игнорируем)
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.exe
+*.ilk
+*.pdb
+*.idb
+*.exp
+*.log
+*.tlog
+*.lastbuildstate
+*.recipe
+
+# ВНИМАНИЕ: *.obj НЕ игнорируем — в source/ это 3D-модели, а не объектные файлы.
+# Скомпилированные объектники и так попадают в x64/ и отсекаются выше.
+
+# NuGet (зависимости glew/glfw/glm подтягиваются автоматически)
+packages/
+*.nupkg
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.vcxproj.user
+
+# Системное
+Thumbs.db
+.DS_Store
