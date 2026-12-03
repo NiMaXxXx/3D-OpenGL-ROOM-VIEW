@@ -1,4 +1,50 @@
 #include "object.h"
+#include "stb_image.h"
+
+#include <cmath>
+
+namespace
+{
+    float normalizeAngle(float degrees)
+    {
+        degrees = std::fmod(degrees + 180.0f, 360.0f);
+        if (degrees < 0.0f)
+            degrees += 360.0f;
+        return degrees - 180.0f;
+    }
+}
+
+
+baseClass::~baseClass()
+{
+    releaseGPU();
+}
+
+void baseClass::releaseGPU()
+{
+    for (auto& m : meshBuffers)
+    {
+        if (m.ebo)         glDeleteBuffers(1, &m.ebo);
+        if (m.points_vbo)  glDeleteBuffers(1, &m.points_vbo);
+        if (m.normals_vbo) glDeleteBuffers(1, &m.normals_vbo);
+        if (m.tex_vbo)     glDeleteBuffers(1, &m.tex_vbo);
+        if (m.vao)         glDeleteVertexArrays(1, &m.vao);
+    }
+    meshBuffers.clear();
+    gpuBuilt = false;
+
+    if (material.texture)
+    {
+        glDeleteTextures(1, &material.texture);
+        material.texture = 0;
+    }
+
+    if (data)
+    {
+        stbi_image_free(data);
+        data = nullptr; // CPU copy is no longer needed after the upload
+    }
+}
 
 
 
@@ -40,10 +86,12 @@ GLuint baseClass::loadTexture(int channels)
             format = GL_RED; // ≈ÒÎË Í‡Ì‡Î Ó‰ËÌ, ËÒÔÓÎ¸ÁÛÂÏ RED (Ì‡ÔËÏÂ, ‰Îˇ grayscale)
             
         }
-        cout << channels << endl;
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexImage2D(GL_TEXTURE_2D, 0, format, WinWidth, WinHeight, 0, format, GL_UNSIGNED_BYTE, data); // —¬ﬂ«€¬¿Õ»≈ »«Œ¡–¿∆≈Õ»ﬂ — “≈ —“”–Œ… (Õ¿«Õ¿◊≈Õ»≈ “≈ —“”–€, ”–Œ¬≈Õ‹ ƒ≈“¿À»«¿÷»»,  ŒÀ»◊≈—“¬Œ ÷¬≈“Œ¬€’  ¿Õ¿ÀŒ¬, ÿ»–»Õ¿,
         // ¬€—Œ“¿, BORDER, ‘Œ–Ã¿“ œ» —≈Àﬂ, “»œ ƒ¿ÕÕ€’ œ» —≈Àﬂ, ¿ƒ–≈— Ã¿——»¬¿ œ» —≈Àﬂ
-        glGenerateMipmap(GL_TEXTURE_2D); // ”—“¿ÕŒ¬ ¿ –≈∆»Ã¿ Ã»œÃ¿œ Õ¿ÀŒ∆≈Õ»ﬂ (“»œ “≈ —“”–€)
+        glGenerateMipmap(GL_TEXTURE_2D);
+        stbi_image_free(data);
+        data = nullptr; // CPU copy is no longer needed after the upload
     }
     else {
         std::cout << "Œ¯Ë·Í‡ Á‡„ÛÁÍË ÚÂÍÒÚÛ˚!" << std::endl;
@@ -58,41 +106,19 @@ void baseClass::Positiontocorpus(glm::vec3 cor)
 void baseClass::move(glm::vec3 amount) { position += amount; }
 void baseClass::rotate(glm::vec3 amount)
 {
-    // Œ„‡ÌË˜ÂÌËÂ ‚‡˘ÂÌËˇ ‰Ó 180 „‡‰ÛÒÓ‚ ÔÓ Í‡Ê‰ÓÈ ÓÒË
-    if (angle.x + amount.x > 180.0f)
-    {
-        angle.x = 360.0f;  // ”ÒÚ‡Ì‡‚ÎË‚‡ÂÏ ÔÂ‰ÂÎ
-    }
-
-    else
-    {
-        angle.x += amount.x;
-    }
-
-    if (angle.y + amount.y > 180.0f)
-    {
-        angle.y = 360.0f;  // ”ÒÚ‡Ì‡‚ÎË‚‡ÂÏ ÔÂ‰ÂÎ
-    }
-    else
-    {
-        angle.y += amount.y;
-    }
-
-    if (angle.z + amount.z > 180.0f)
-    {
-        angle.z = 160.0f;  // ”ÒÚ‡Ì‡‚ÎË‚‡ÂÏ ÔÂ‰ÂÎ
-    }
-    else
-    {
-        angle.z += amount.z;
-    }
+    angle.x = normalizeAngle(angle.x + amount.x);
+    angle.y = normalizeAngle(angle.y + amount.y);
+    angle.z = normalizeAngle(angle.z + amount.z);
 }
 
 void baseClass::setAngle(glm::vec3 amount)
 {
-    angle.y = amount.y;
-
+    angle = glm::vec3(normalizeAngle(amount.x), normalizeAngle(amount.y), normalizeAngle(amount.z));
 }
+
+
+
+
 
 
 
@@ -106,12 +132,13 @@ void baseClass::update()
 
     model = glm::rotate(model, glm::radians(angle.x), glm::vec3(1.0f, 0.0f, 0.0f));
     model = glm::rotate(model, glm::radians(angle.y), glm::vec3(0.0f, 1.0f, 0.0f));
+    model = glm::rotate(model, glm::radians(angle.z), glm::vec3(0.0f, 0.0f, 1.0f));
     scaleToWindow(koef);
     glActiveTexture(GL_TEXTURE0); // ¿ “»¬¿÷»ﬂ “≈ —“”–€
     //glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, material.texture); // ¬“Œ–»◊ÕŒ≈ —¬ﬂ«€¬¿Õ»≈
     glUniformMatrix4fv(uModel, 1, GL_FALSE, &model[0][0]);
-    glUniform1f(uTexture, material.texture);
+
     glUniform3f(uSpecular, material.specular.x, material.specular.y, material.specular.z);
     glUniform1f(uShininess, material.shininess);
 }
@@ -121,10 +148,60 @@ void baseClass::scaleToWindow(float a) {
     model = glm::scale(model, glm::vec3(koef, koef, koef));
 }
 
-glm::vec3 baseClass::getAABBmin() {
-    return position + sdvig - size * 0.5f; // glm::vec3(-3.f, 2.f, 1.f)
+glm::mat4 baseClass::computeModelMatrix() const
+{
+    glm::mat4 m(1.0f);
+    m = glm::translate(m, position);
+    m = glm::rotate(m, glm::radians(angle.x), glm::vec3(1.0f, 0.0f, 0.0f));
+    m = glm::rotate(m, glm::radians(angle.y), glm::vec3(0.0f, 1.0f, 0.0f));
+    m = glm::rotate(m, glm::radians(angle.z), glm::vec3(0.0f, 0.0f, 1.0f));
+    m = glm::scale(m, glm::vec3(koef));
+    return m;
 }
 
-glm::vec3 baseClass::getAABBmax() {
-    return position + sdvig + size * 0.5f;
+void baseClass::computeWorldBounds(glm::vec3& outMin, glm::vec3& outMax)
+{
+    if (!localBoundsReady)
+    {
+        if (points.empty())
+        {
+            localMin = localMax = glm::vec3(0.0f);
+        }
+        else
+        {
+            localMin = localMax = points[0];
+            for (const glm::vec3& p : points)
+            {
+                localMin = glm::min(localMin, p);
+                localMax = glm::max(localMax, p);
+            }
+        }
+        localBoundsReady = true;
+    }
+
+    glm::mat4 m = computeModelMatrix();
+    for (int i = 0; i < 8; ++i)
+    {
+        glm::vec3 corner(
+            (i & 1) ? localMax.x : localMin.x,
+            (i & 2) ? localMax.y : localMin.y,
+            (i & 4) ? localMax.z : localMin.z);
+        glm::vec3 w = glm::vec3(m * glm::vec4(corner, 1.0f));
+        if (i == 0) { outMin = outMax = w; }
+        else { outMin = glm::min(outMin, w); outMax = glm::max(outMax, w); }
+    }
+}
+
+glm::vec3 baseClass::getAABBmin()
+{
+    glm::vec3 mn, mx;
+    computeWorldBounds(mn, mx);
+    return mn;
+}
+
+glm::vec3 baseClass::getAABBmax()
+{
+    glm::vec3 mn, mx;
+    computeWorldBounds(mn, mx);
+    return mx;
 }

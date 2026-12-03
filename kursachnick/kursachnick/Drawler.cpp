@@ -1,65 +1,90 @@
 #include "drawler.h"
 
 
+namespace
+{
+    // Build VAO/VBO once per object/material group.
+    void buildObjectBuffers(baseClass* obj)
+    {
+        const auto& groups = obj->getIndexes();
+        const auto& points = obj->getPoints();
+        const auto& normals = obj->getNormals();
+        const auto& texcoords = obj->getTextures();
+
+        obj->meshBuffers.clear();
+        obj->meshBuffers.resize(groups.size());
+
+        for (size_t g = 0; g < groups.size(); ++g)
+        {
+            baseClass::MeshBuffers& m = obj->meshBuffers[g];
+            m.indexCount = static_cast<GLsizei>(groups[g].size());
+
+            if (m.indexCount == 0 || points.empty())
+                continue;
+
+            glGenVertexArrays(1, &m.vao);
+            glBindVertexArray(m.vao);
+
+            glGenBuffers(1, &m.points_vbo);
+            glBindBuffer(GL_ARRAY_BUFFER, m.points_vbo);
+            glBufferData(GL_ARRAY_BUFFER, points.size() * sizeof(glm::vec3), points.data(), GL_STATIC_DRAW);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+            glEnableVertexAttribArray(0);
+
+            glGenBuffers(1, &m.normals_vbo);
+            glBindBuffer(GL_ARRAY_BUFFER, m.normals_vbo);
+            glBufferData(GL_ARRAY_BUFFER, normals.size() * sizeof(glm::vec3), normals.data(), GL_STATIC_DRAW);
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+            glEnableVertexAttribArray(1);
+
+            glGenBuffers(1, &m.tex_vbo);
+            glBindBuffer(GL_ARRAY_BUFFER, m.tex_vbo);
+            glBufferData(GL_ARRAY_BUFFER, texcoords.size() * sizeof(glm::vec2), texcoords.data(), GL_STATIC_DRAW);
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+            glEnableVertexAttribArray(2);
+
+            glGenBuffers(1, &m.ebo);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ebo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, groups[g].size() * sizeof(unsigned int), groups[g].data(), GL_STATIC_DRAW);
+        }
+
+        glBindVertexArray(0);
+        obj->gpuBuilt = true;
+    }
+}
+
+
 Drawer::Drawer(GLFWwindow* window)
 {
     this->window = window;
     glClearColor(0.5f, 0.5f, 0.5f, 1.0f);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 }
 
 void Drawer::render(std::vector<baseClass*>& bodies)
 {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    for (baseClass* Figura : bodies)
+    for (baseClass* obj : bodies)
     {
-        for (int i = 0; i < Figura->getIndexes().size(); i++) {
-            glGenVertexArrays(1, &vao);
-            glBindVertexArray(vao);
+        if (!obj->gpuBuilt)
+            buildObjectBuffers(obj);
 
-            glGenBuffers(1, &points_vbo);
-            glBindBuffer(GL_ARRAY_BUFFER, points_vbo);
-            glBufferData(GL_ARRAY_BUFFER, Figura->getPoints().size() * sizeof(glm::vec3), &Figura->getPoints()[0], GL_STATIC_DRAW);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, NULL);
-            glEnableVertexAttribArray(0);
+        obj->update();
 
-            glGenBuffers(1, &normals_vbo);
-            glBindBuffer(GL_ARRAY_BUFFER, normals_vbo);
-            glBufferData(GL_ARRAY_BUFFER, Figura->getNormals().size() * sizeof(glm::vec3), &Figura->getNormals()[0], GL_STATIC_DRAW);
-            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, NULL);
-            glEnableVertexAttribArray(1);
+        for (const baseClass::MeshBuffers& m : obj->meshBuffers)
+        {
+            if (m.vao == 0 || m.indexCount == 0)
+                continue;
 
-
-            // ÏÎÕÈÙÅÍÈÅ ÊÎÎÐÄÈÍÀÒ Â ÏÀÌßÒÜ 
-            glGenBuffers(1, &tex_vbo);
-            glBindBuffer(GL_ARRAY_BUFFER, tex_vbo);
-            glBufferData(GL_ARRAY_BUFFER, Figura->getTextures().size() * sizeof(glm::vec2), &Figura->getTextures()[0], GL_STATIC_DRAW);
-            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, NULL);
-            glEnableVertexAttribArray(2);
-            GLuint ebo;
-            glGenBuffers(1, &ebo);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, Figura->getIndexes()[i].size() * sizeof(unsigned int), &Figura->getIndexes()[i][0], GL_STATIC_DRAW);
-
-
-            Figura->update();
-
-            glEnable(GL_BLEND);
-            glEnable(GL_DEPTH_TEST);
-            glDepthFunc(GL_LESS);
-            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-
-            glDrawElements(GL_TRIANGLES, Figura->getIndexes()[i].size(), GL_UNSIGNED_INT, 0);
-
-            glDeleteBuffers(1, &points_vbo);
-            glDeleteBuffers(1, &normals_vbo);
-            glDeleteBuffers(1, &ebo);
-            glDeleteBuffers(1, &tex_vbo);
-            glDeleteVertexArrays(1, &vao);
+            glBindVertexArray(m.vao);
+            glDrawElements(GL_TRIANGLES, m.indexCount, GL_UNSIGNED_INT, 0);
         }
-
     }
 
+    glBindVertexArray(0);
     glfwPollEvents();
     glfwSwapBuffers(window);
 }

@@ -25,9 +25,10 @@ public:
 
 private:
     const float SENSITIVITY = 0.15F;
-    const float MOVEMENT_SPEED = 2.45F;
+    const float MOVEMENT_SPEED = 4.9F;
     const float ZOOM_speed = 100.f;
     float speed;
+    double lastTime = 0.0;
     bool checkAABBCollision(const glm::vec3& pos, std::vector<baseClass*>& bodies);
 
     GLFWwindow* window;

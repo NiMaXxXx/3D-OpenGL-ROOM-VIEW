@@ -1,9 +1,9 @@
 #include "Input.h"
 
-
 Input::Input(GLFWwindow* window, Camera& camera)
     : window(window), camera(camera), mousePosition(glm::vec2(0.0f, 0.0f))
 {
+    lastTime = glfwGetTime();
     glfwSetWindowUserPointer(window, this);
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     glfwSetCursorPosCallback(window, cursorPosCallback);
@@ -12,15 +12,23 @@ Input::Input(GLFWwindow* window, Camera& camera)
 
 void Input::update(std::vector<baseClass*>& bodies)
 {
-    float deltatime = 0.01f;
+    double now = glfwGetTime();
+    float deltatime = static_cast<float>(now - lastTime);
+    lastTime = now;
+
+    // clamp delta time to avoid jumps after a pause or window drag
+    if (deltatime < 0.0f) deltatime = 0.0f;
+    if (deltatime > 0.1f) deltatime = 0.1f;
     static bool RIGHTclick = false;
     speed = MOVEMENT_SPEED * deltatime;
 
-    glm::vec3 front;
-    front.x = cos(glm::radians(camera.getAngle().x)) * sin(glm::radians(camera.getAngle().y));
-    front.y = sin(glm::radians(camera.getAngle().x));
-    front.z = cos(glm::radians(camera.getAngle().x)) * cos(glm::radians(camera.getAngle().y));
-    front = glm::normalize(front);
+    // Forward vector for movement (flattened to XZ plane -- no vertical component).
+    float yaw = camera.getAngle().y;
+    glm::vec3 front = glm::normalize(glm::vec3(
+        sin(glm::radians(yaw)),
+        0.0f,
+        cos(glm::radians(yaw))
+    ));
 
     glm::vec3 right = glm::normalize(glm::cross(front, camera.getUpVector()));
 
@@ -55,6 +63,7 @@ void Input::update(std::vector<baseClass*>& bodies)
 
 
 
+
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) { movement += front; }
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) { movement -= front; }
     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) { movement -= right; }
@@ -63,24 +72,24 @@ void Input::update(std::vector<baseClass*>& bodies)
     if (glm::length(movement) > 0.0f) {
         movement = glm::normalize(movement) * speed;
 
-        // Разделяем движение на оси
+        // РїРѕР·РёС†РёСЏ РІ РёС‚РѕРіРµ РЅРµ РґРѕР»Р¶РЅР° РІС‹С…РѕРґРёС‚СЊ Р·Р° РіСЂР°РЅРёС†С‹ РєРѕРјРЅР°С‚С‹
         glm::vec3 newPosition = camera.getPosition();
 
-        // Проверяем X-ось
+        // X-РѕСЃСЊ
         glm::vec3 tempPosX = newPosition;
         tempPosX.x += movement.x;
         if (!checkAABBCollision(tempPosX, bodies)) {
             newPosition.x = tempPosX.x;
         }
 
-        // Проверяем Z-ось
+        // Z-РѕСЃСЊ
         glm::vec3 tempPosZ = newPosition;
         tempPosZ.z += movement.z;
         if (!checkAABBCollision(tempPosZ, bodies)) {
             newPosition.z = tempPosZ.z;
         }
 
-        // Применяем новую позицию
+        // Y РЅРµ РјРµРЅСЏРµС‚СЃСЏ (РєР°РјРµСЂa С„РёРєСЃРёСЂРѕРІР°РЅР° РЅР° СѓСЂРѕРІРЅРµ РіР»Р°Р·)
         camera.move(newPosition - camera.getPosition());
     }
 }
@@ -88,19 +97,20 @@ void Input::update(std::vector<baseClass*>& bodies)
 
 
 
+
 bool Input::checkAABBCollision(const glm::vec3& pos, std::vector<baseClass*>& bodies) {
-    // Получаем AABB камеры для новой позиции
+    // AABB РґР»СЏ РєР°РјРµСЂС‹ РЅР° РѕСЃРЅРѕРІРµ РµС‘ РїРѕР·РёС†РёРё
     glm::vec3 camMin = pos - glm::vec3(0.3f, 0.5f, 0.3f);
     glm::vec3 camMax = pos + glm::vec3(0.3f, 0.5f, 0.3f);
 
     for (auto& obj : bodies) {
         glm::vec3 objMin = obj->getAABBmin();
         glm::vec3 objMax = obj->getAABBmax();
-        
-        // Проверка пересечения AABB
+
+        // РџР»РѕСЃРєРѕСЃС‚СЊ (X/Z) collision: РІС‹СЃРѕС‚Р° РєР°РјРµСЂС‹ С„РёРєСЃРёСЂРѕРІР°РЅР° Рё РЅРµ Р±Р»РѕРєРёСЂСѓРµС‚ РґРІРёР¶РµРЅРёРµ
         if (camMax.x > objMin.x && camMin.x < objMax.x &&
-            camMax.y > objMin.y && camMin.y < objMax.y &&
-            camMax.z > objMin.z && camMin.z < objMax.z) {
+            camMax.z > objMin.z && camMin.z < objMax.z)
+        {
             return true;
         }
     }
@@ -114,7 +124,7 @@ void Input::mouseCallback(double xpos, double ypos)
     glm::vec2 offset = mousePosition - glm::vec2(xpos, ypos);
     mousePosition = glm::vec2(xpos, ypos);
 
-    camera.rotate(glm::vec3(-offset.y * SENSITIVITY, offset.x * SENSITIVITY, 0.0f));
+    camera.rotate(glm::vec3(offset.y * SENSITIVITY, offset.x * SENSITIVITY, 0.0f));
 }
 
 void Input::cursorPosCallback(GLFWwindow* window, double xpos, double ypos)

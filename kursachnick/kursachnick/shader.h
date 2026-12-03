@@ -4,7 +4,6 @@
 #include <string>
 #include <fstream>
 #include <sstream>
-#include <filesystem>
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 

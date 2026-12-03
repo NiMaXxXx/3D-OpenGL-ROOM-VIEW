@@ -1,12 +1,7 @@
 #pragma once
 
-
-
-
+#include <glm/glm.hpp>
+#include "resources.h"
 
 using namespace std;
 using namespace glm;
-
-extern int WinWidth = 900;
-
-extern int WinHeight = 900;

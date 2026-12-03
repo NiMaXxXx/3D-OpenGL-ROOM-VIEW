@@ -62,7 +62,7 @@ void Sofa::init(Shader& shader)
 {
 	uModel = glGetUniformLocation(shader.getProgram(), "model");
 	uTexture = glGetUniformLocation(shader.getProgram(), "material.texture");
-	uSpecular = glGetUniformLocation(shader.getProgram(), "material.specularmap");
+	uSpecular = glGetUniformLocation(shader.getProgram(), "material.specular");
 	uShininess = glGetUniformLocation(shader.getProgram(), "material.shininess");
 	glUniform1i(uTexture, 0);
 	if (create())
@@ -134,9 +134,14 @@ bool Sofa::create() {
                 std::getline(vertexStream, textureIndexStr, '/');
                 std::getline(vertexStream, normalIndexStr, '/');
 
-                unsigned int vIdx = std::stoi(vertexIndex) - 1;
-                unsigned int vtIdx = !textureIndexStr.empty() ? std::stoi(textureIndexStr) - 1 : 0;
-                unsigned int vnIdx = !normalIndexStr.empty() ? std::stoi(normalIndexStr) - 1 : 0;
+                unsigned int vIdx = 0, vtIdx = 0, vnIdx = 0;
+                if (!parseObjIndex(vertexIndex, vIdx) ||
+                    (!textureIndexStr.empty() && !parseObjIndex(textureIndexStr, vtIdx)) ||
+                    (!normalIndexStr.empty() && !parseObjIndex(normalIndexStr, vnIdx)))
+                {
+                    std::cerr << "Warning: bad OBJ index in face, skipping" << std::endl;
+                    continue;
+                }
 
                 if (vIdx >= tempPoints.size() || vtIdx >= tempTextures.size() || vnIdx >= tempNormals.size()) {
                     std::cerr << "Ошибка: некорректные индексы в файле!" << std::endl;
@@ -160,6 +165,7 @@ bool Sofa::create() {
                 continue;
             }
 
+            if (textureIndex < 0) textureIndex = 0;
             for (size_t i = 1; i < faceIndexes.size() - 1; ++i) {
                 indexes[textureIndex].push_back(faceIndexes[0]);
                 indexes[textureIndex].push_back(faceIndexes[i]);
@@ -171,10 +177,12 @@ bool Sofa::create() {
     return true;
 }
 
-glm::vec3 Sofa::getAABBmin() {
-    return position + sdvig - size * 0.5f; // glm::vec3(-3.f, 2.f, 1.f)
+glm::vec3 Sofa::getAABBmin()
+{
+    return baseClass::getAABBmin();
 }
 
-glm::vec3 Sofa::getAABBmax() {
-    return position + sdvig + size * 0.5f;
+glm::vec3 Sofa::getAABBmax()
+{
+    return baseClass::getAABBmax();
 }

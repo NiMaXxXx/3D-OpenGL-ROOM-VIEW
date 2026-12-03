@@ -1,4 +1,7 @@
 #include "Shader.h"
+#include "resources.h"
+
+void checkShaderCompileErrors(GLuint shader);
 
 Shader::Shader()
 {
@@ -6,25 +9,28 @@ Shader::Shader()
     fragment = glCreateShader(GL_FRAGMENT_SHADER);
     program = glCreateProgram();
 
-    load("C:/Users/яна солях/Desktop/курсач/source/vs.glsl");
+    const std::string vertPath = findResource("source/vs.glsl");
+    load(vertPath.c_str());
     const char* vert = res.c_str();
-    
+
     glShaderSource(vertex, 1, &vert, NULL);
     glCompileShader(vertex);
-    
+    checkShaderCompileErrors(vertex);
 
-    load("C:/Users/яна солях/Desktop/курсач/source/fs.glsl");
+    const std::string fragPath = findResource("source/fs.glsl");
+    load(fragPath.c_str());
     const char* frag = res.c_str();
-    
+
     glShaderSource(fragment, 1, &frag, NULL);
     glCompileShader(fragment);
-    
+    checkShaderCompileErrors(fragment);
 
     glAttachShader(program, vertex);
     glAttachShader(program, fragment);
-    
+
     glBindAttribLocation(program, 0, "vertex_position");
     glBindAttribLocation(program, 1, "vertex_normal");
+    glBindAttribLocation(program, 2, "vertex_texture");
 
     glLinkProgram(program);
 
@@ -39,6 +45,7 @@ Shader::Shader()
 
     glUseProgram(program);
 }
+
 Shader::~Shader()
 {
     glDeleteProgram(program);
@@ -58,21 +65,25 @@ void checkShaderCompileErrors(GLuint shader)
         glGetShaderInfoLog(shader, 512, NULL, infoLog);
         std::cerr << "ERROR::SHADER::COMPILATION_FAILED\n" << infoLog << std::endl;
     }
-    
 }
 
 void Shader::load(const char* filename)
 {
     std::ifstream file(filename, std::ios::in);
-    if (file.is_open())
+    if (!file.is_open())
     {
-        std::stringstream stream;
-        stream << file.rdbuf();
-        res = stream.str();
-        file.close();
+        std::cerr << "ERROR::SHADER::FILE_NOT_FOUND: " << filename << std::endl;
+        return;
     }
-    
+
+    std::stringstream stream;
+    stream << file.rdbuf();
+    res = stream.str();
+    file.close();
 }
 
-void Shader::update() { checkShaderCompileErrors(fragment); checkShaderCompileErrors(vertex);
+void Shader::update()
+{
+    checkShaderCompileErrors(fragment);
+    checkShaderCompileErrors(vertex);
 }

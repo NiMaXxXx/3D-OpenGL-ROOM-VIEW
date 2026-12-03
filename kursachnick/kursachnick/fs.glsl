@@ -11,7 +11,7 @@ out vec4 frag_colour;
 struct Material
 {
     sampler2D texture; // «¿Ã≈Õ¿ Õ¿ sampler2D ƒÀﬂ œŒÀ”◊≈Õ»ﬂ ÷¬≈“¿ ‘–¿√Ã≈Õ“¿ — ”◊≈“ŒÃ ‘»À‹“–¿÷»» » “≈ —“”–Õ€’  ŒŒ–ƒ»Õ¿“
-    sampler2D specularmap; //  ¿–“¿ Œ“–¿∆≈Õ»…
+    vec3 specular; //  ¿–“¿ Œ“–¿∆≈Õ»…
     float shininess;
 };
 uniform Material material;
@@ -61,12 +61,12 @@ struct Lights
     DirectionLight dir_light;
 
     PointLight point_lights[MAX_LIGHTS_AMOUNT];
-    int point_lights_amount;
 
     SpotLight spot_lights[MAX_LIGHTS_AMOUNT];
-    int spot_lights_amount;
 };
 uniform Lights lights;
+uniform int point_lights_amount;
+uniform int spot_lights_amount;
 
 vec3 CalculateDirectionLight(DirectionLight dir_light, vec3 normal, vec3 view_dir)
 {
@@ -76,7 +76,7 @@ vec3 CalculateDirectionLight(DirectionLight dir_light, vec3 normal, vec3 view_di
     float spec = pow(max(dot(view_dir, reflect_dir), 0.0), material.shininess);
     vec3 ambient = dir_light.ambient * vec3(texture(material.texture,TexCoord));
     vec3 diffuse = dir_light.diffuse * diff * vec3(texture(material.texture,TexCoord));
-    vec3 specular = dir_light.specular * spec * vec3(texture(material.specularmap,TexCoord));
+    vec3 specular = dir_light.specular * spec * vec3(material.specular);
 
     return (ambient + diffuse + specular);
 }
@@ -92,7 +92,7 @@ vec3 CalculatePointLight(PointLight point_light, vec3 normal, vec3 frag_pos, vec
 
     vec3 ambient = point_light.ambient * vec3(texture(material.texture,TexCoord));
     vec3 diffuse = point_light.diffuse * diff * vec3(texture(material.texture,TexCoord));
-    vec3 specular = point_light.specular * spec * vec3(texture(material.specularmap,TexCoord));
+    vec3 specular = point_light.specular * spec * vec3(material.specular);
 
     ambient *= attenuation;
     diffuse *= attenuation;
@@ -117,7 +117,7 @@ vec3 CalculateSpotLight(SpotLight spot_light, vec3 normal, vec3 frag_pos, vec3 v
         vec3 view_dir = normalize(cam_pos - frag_pos);
         vec3 reflect_dir = reflect(-light_dir, norm);
         float spec = pow (max(dot(view_dir, reflect_dir), 0.0), material.shininess);
-        vec3 specular = spot_light.specular * spec * vec3(texture(material.specularmap,TexCoord));
+        vec3 specular = spot_light.specular * spec * vec3(material.specular);
 
         float distance = length (spot_light.position - frag_pos);
         float attenuation = 1.0 / (spot_light.constant + spot_light.linear * distance + spot_light.quadratic * (distance * distance));
@@ -138,8 +138,7 @@ void main()
     vec3 view_dir = normalize(cam_pos - frag_pos);
 
     vec3 result = CalculateDirectionLight(lights.dir_light, norm, view_dir);
-    for (int i = 0; i < lights.point_lights_amount; i++) { result += CalculatePointLight(lights.point_lights[i], norm, frag_pos, view_dir); }
-    for (int i = 0; i < lights.spot_lights_amount; i++) { result += CalculateSpotLight(lights.spot_lights[i], norm, frag_pos, view_dir); }
-    
+    for (int i = 0; i < point_lights_amount; i++) { result += CalculatePointLight(lights.point_lights[i], norm, frag_pos, view_dir); }
+    for (int i = 0; i < spot_lights_amount; i++) { result += CalculateSpotLight(lights.spot_lights[i], norm, frag_pos, view_dir); }
     frag_colour = vec4(result, 1.0);
 }

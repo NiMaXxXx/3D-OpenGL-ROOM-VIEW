@@ -5,6 +5,27 @@ LightManager::LightManager(Shader& shader)
 {
     lights.pointLightAmount = 0;
     lights.spotLightAmount = 0;
+    for (int i = 0; i < MAX_LIGHTS_AMOUNT; ++i)
+    {
+        lights.pointLights[i].position = glm::vec3(0.0f);
+        lights.pointLights[i].constant = 1.0f;
+        lights.pointLights[i].linear = 0.0f;
+        lights.pointLights[i].quadratic = 0.0f;
+        lights.pointLights[i].ambient = glm::vec3(0.0f);
+        lights.pointLights[i].diffuse = glm::vec3(0.0f);
+        lights.pointLights[i].specular = glm::vec3(0.0f);
+
+        lights.spotLights[i].position = glm::vec3(0.0f);
+        lights.spotLights[i].direction = glm::vec3(0.0f, 0.0f, -1.0f);
+        lights.spotLights[i].cutOff = 0.0f;
+        lights.spotLights[i].outerCutOff = 0.0f;
+        lights.spotLights[i].constant = 1.0f;
+        lights.spotLights[i].linear = 0.0f;
+        lights.spotLights[i].quadratic = 0.0f;
+        lights.spotLights[i].ambient = glm::vec3(0.0f);
+        lights.spotLights[i].diffuse = glm::vec3(0.0f);
+        lights.spotLights[i].specular = glm::vec3(0.0f);
+    }
 
     lights.directionLight.direction = glm::vec3(-0.5f, -0.866f, -0.5f);
     lights.directionLight.ambient = glm::vec3(0.0f, 0.0f, 0.0f);
@@ -90,7 +111,7 @@ void LightManager::update()
         glUniform3f(glGetUniformLocation(shader.getProgram(), (prefix + "diffuse").c_str()), pointLight.diffuse.x, pointLight.diffuse.y, pointLight.diffuse.z);
         glUniform3f(glGetUniformLocation(shader.getProgram(), (prefix + "specular").c_str()), pointLight.specular.x, pointLight.specular.y, pointLight.specular.z);
     }
-    glUniform1i(glGetUniformLocation(shader.getProgram(), "lights.point_lights_amount"), lights.pointLightAmount);
+    glUniform1i(glGetUniformLocation(shader.getProgram(), "point_lights_amount"), lights.pointLightAmount);
 
     for (int i = 0; i < lights.spotLightAmount; i++)
     {
@@ -107,5 +128,5 @@ void LightManager::update()
         glUniform3f(glGetUniformLocation(shader.getProgram(), (prefix + "diffuse").c_str()), spotLight.diffuse.x, spotLight.diffuse.y, spotLight.diffuse.z);
         glUniform3f(glGetUniformLocation(shader.getProgram(), (prefix + "specular").c_str()), spotLight.specular.x, spotLight.specular.y, spotLight.specular.z);
     }
-    glUniform1i(glGetUniformLocation(shader.getProgram(), "lights.spot_lights_amount"), lights.spotLightAmount);
+    glUniform1i(glGetUniformLocation(shader.getProgram(), "spot_lights_amount"), lights.spotLightAmount);
 }
